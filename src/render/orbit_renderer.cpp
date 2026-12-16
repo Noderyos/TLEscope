@@ -5,7 +5,11 @@
 
 #include <raymath.h>
 #include <rlgl.h>
+#ifdef __EMSCRIPTEN__
+#include <GLES3/gl3.h>
+#else
 #include <external/glad.h>
+#endif
 
 #include <cmath>
 #include <cstddef>

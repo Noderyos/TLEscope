@@ -13,7 +13,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#else
 #include <curl/curl.h>
+#endif
 #include <chrono>
 #include <thread>
 #include <mutex>
@@ -301,6 +305,88 @@ static bool reset_memory_buffer(MemoryBuf *chunk)
     chunk->size = 0;
     return chunk->memory != NULL;
 }
+
+#ifdef __EMSCRIPTEN__
+
+EM_ASYNC_JS(int, wasm_http_fetch,
+            (const char *url_ptr, const char *post_ptr, char **out_data, int *out_size), {
+    const url = UTF8ToString(url_ptr);
+    const opts = {};
+    if (post_ptr) {
+        opts.method = 'POST';
+        opts.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+        opts.body = UTF8ToString(post_ptr);
+    }
+    try {
+        const resp = await fetch(url, opts);
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        const ptr = _malloc(buf.length + 1);
+        if (!ptr) {
+            setValue(out_data, 0, 'i32');
+            setValue(out_size, 0, 'i32');
+            return 0;
+        }
+        HEAPU8.set(buf, ptr);
+        HEAPU8[ptr + buf.length] = 0;
+        setValue(out_data, ptr, 'i32');
+        setValue(out_size, buf.length, 'i32');
+        return resp.status;
+    } catch (e) {
+        setValue(out_data, 0, 'i32');
+        setValue(out_size, 0, 'i32');
+        return 0;
+    }
+});
+
+FetchResult HttpPerform(const HttpRequest *req)
+{
+    FetchResult result = {0};
+    result.success = false;
+
+    const char *url = (req && req->url) ? req->url : "";
+    const char *post_fields = (req && req->post_fields) ? req->post_fields : NULL;
+    const bool keep_error_body = req ? req->keep_error_body : false;
+
+    if (req && req->captured_cookie && req->captured_cookie_size > 0)
+        req->captured_cookie[0] = '\0';
+
+    LOG_DEBUG("HTTP fetch: %s", url);
+
+    char *data = NULL;
+    int size = 0;
+    int status = wasm_http_fetch(url, post_fields, &data, &size);
+    result.http_code = (long)status;
+
+    if (http_status_success(status) && data)
+    {
+        result.data = data;
+        result.size = (size_t)size;
+        result.success = true;
+        LOG_INFO("HTTP fetch OK: %s (%d bytes, HTTP %d)", url, size, status);
+    }
+    else
+    {
+        if (status > 0)
+        {
+            LOG_ERROR("HTTP fetch failed: %s (HTTP %d)", url, status);
+            if (keep_error_body && data)
+            {
+                result.data = data;
+                result.size = (size_t)size;
+                data = NULL;
+            }
+        }
+        else
+        {
+            result.curl_code = -1;
+            LOG_ERROR("HTTP transport failed: %s (browser fetch error / CORS)", url);
+        }
+        if (data) free(data);
+    }
+    return result;
+}
+
+#else
 
 // libcurl requires curl_global_init() before any other call; call_once makes
 // the lazy init safe from the UI thread and both fetch workers.
@@ -726,6 +812,7 @@ FetchResult HttpPerform(const HttpRequest *req)
     return result;
 }
 
+#endif // !__EMSCRIPTEN__
 /* Caller owns result.data; release it with FreeFetchResult(). */
 FetchResult HttpFetchURL(const char *url)
 {

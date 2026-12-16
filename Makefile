@@ -13,12 +13,14 @@ CXXFLAGS   = -Wall -Wextra -std=c++20 -O2 -Isrc -Ilib -Ilib/nlohmann/single_incl
 # raylib is built from the git submodule (lib/raylib)
 RAYLIB_SRC   = lib/raylib/src
 RAYLIB_LIB   = $(RAYLIB_SRC)/libraylib.a
+RAYLIB_WEB_LIB = $(RAYLIB_SRC)/libraylib.web.a
 RAYLIB_CFLAGS = -I$(RAYLIB_SRC)
 # Extra args passed to raylib's own Makefile (for example CC=... PLATFORM_OS=WINDOWS for cross-compiles)
 RAYLIB_MAKE_ARGS ?=
 
 CXXFLAGS_LIN = $(CXXFLAGS) $(RAYLIB_CFLAGS) -MMD -MP
 CXXFLAGS_WIN = $(CXXFLAGS) $(RAYLIB_CFLAGS) -MMD -MP -DCURL_STATICLIB -static-libgcc -fno-stack-protector
+CXXFLAGS_WEB = $(CXXFLAGS) $(RAYLIB_CFLAGS) -MMD -MP -DPLATFORM_WEB -DGRAPHICS_API_OPENGL_ES3
 
 LDFLAGS_WIN_EXTRA =
 
@@ -69,6 +71,12 @@ LDFLAGS_LIN = $(RAYLIB_LIB) -lcurl -lGL -lX11 -lm -lpthread -ldl -lrt
 LDFLAGS_WIN = $(RAYLIB_LIB) -Wl,-Bstatic $(CURL_FIX) -lssp_nonshared -Wl,-Bdynamic -lzstd -lbcrypt -lsecur32 -liphlpapi -Wl,-Bstatic -lwinpthread -Wl,--allow-multiple-definition -lopengl32 -lgdi32 -lwinmm -lole32 -loleaut32 -luuid -lshell32 -mwindows $(LDFLAGS_WIN_EXTRA)
 DIST_LINUX = dist/TLEscope-Linux-Portable
 DIST_WIN   = dist/TLEscope-Win-Portable
+DIST_WEB   = dist/TLEscope-Web
+
+CC_WEB      = em++
+WEB_SHELL   = web_shell.html
+WEB_PRELOAD = --preload-file themes $(if $(wildcard settings.json),--preload-file settings.json,) $(if $(wildcard data.json),--preload-file data.json,)
+LDFLAGS_WEB = $(RAYLIB_WEB_LIB) -sUSE_GLFW=3 -sUSE_WEBGL2=1 -sFULL_ES3=1 -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=4194304 -sEXPORTED_RUNTIME_METHODS=ccall,cwrap --shell-file $(WEB_SHELL) $(WEB_PRELOAD)
 
 INSTALL_DIR ?= /opt/TLEscope
 LINK_DIR    ?= /usr/local/bin
@@ -84,16 +92,18 @@ IMGUI_SRC    = lib/imgui/imgui.cpp lib/imgui/imgui_draw.cpp lib/imgui/imgui_tabl
 RLIMGUI_SRC  = lib/rlImGui/rlImGui.cpp
 OBJ          = $(SRC:src/%.cpp=build/%.o) $(IMGUI_SRC:lib/imgui/%.cpp=build/%.o) $(RLIMGUI_SRC:lib/rlImGui/%.cpp=build/%.o)
 OBJ_WIN      = $(SRC:src/%.cpp=build_win/%.o) $(IMGUI_SRC:lib/imgui/%.cpp=build_win/%.o) $(RLIMGUI_SRC:lib/rlImGui/%.cpp=build_win/%.o)
+OBJ_WEB      = $(SRC:src/%.cpp=build_web/%.o) $(IMGUI_SRC:lib/imgui/%.cpp=build_web/%.o) $(RLIMGUI_SRC:lib/rlImGui/%.cpp=build_web/%.o)
 
 # a progress bar!
 TOTAL_OBJ := $(words $(OBJ))
 TOTAL_WIN_OBJ := $(words $(OBJ_WIN))
+TOTAL_WEB_OBJ := $(words $(OBJ_WEB))
 
 # auto-generated header dependencies (-MMD): editing a header rebuilds every
 # object that includes it, so a struct change can't leave stale objects behind
--include $(OBJ:.o=.d) $(OBJ_WIN:.o=.d)
+-include $(OBJ:.o=.d) $(OBJ_WIN:.o=.d) $(OBJ_WEB:.o=.d)
 
-.PHONY: all raylib clean-libs linux macos windows windows-arm64 win-installer clean build bin install uninstall test prepare
+.PHONY: all raylib raylib-web clean-libs linux macos windows windows-arm64 win-installer web clean build build_web bin install uninstall test prepare
 
 all: linux
 
@@ -103,6 +113,8 @@ prepare:
 	@echo "0" > build/.progress/counter
 	@echo "$(TOTAL_WIN_OBJ)" > build/.progress/total_win
 	@echo "0" > build/.progress/counter_win
+	@echo "$(TOTAL_WEB_OBJ)" > build/.progress/total_web
+	@echo "0" > build/.progress/counter_web
 
 build/main.o: src/render/map_view.h src/expo/expo_mode.h src/ui/logo.h
 
@@ -111,11 +123,19 @@ build/main.o: src/render/map_view.h src/expo/expo_mode.h src/ui/logo.h
 #   make raylib RAYLIB_MAKE_ARGS="CC=aarch64-linux-gnu-gcc PLATFORM_OS=LINUX"
 raylib: $(RAYLIB_LIB)
 
+raylib-web: $(RAYLIB_WEB_LIB)
+
 $(RAYLIB_LIB):
 	@if [ ! -f "$(RAYLIB_SRC)/raylib.h" ]; then echo "Error: raylib submodule not initialized. Run: git submodule update --init --recursive"; exit 1; fi
 	@printf "\033[1;35mBuilding raylib (static)...\033[0m\n"
 	$(MAKE) -C $(RAYLIB_SRC) $(RAYLIB_MAKE_ARGS)
 	@printf "\033[1;32mraylib built: $(RAYLIB_LIB)\033[0m\n"
+
+$(RAYLIB_WEB_LIB):
+	@if [ ! -f "$(RAYLIB_SRC)/raylib.h" ]; then echo "Error: raylib submodule not initialized. Run: git submodule update --init --recursive"; exit 1; fi
+	@printf "\033[1;35mBuilding raylib for web (GLES3)...\033[0m\n"
+	$(MAKE) -C $(RAYLIB_SRC) PLATFORM=PLATFORM_WEB GRAPHICS=GRAPHICS_API_OPENGL_ES3 $(RAYLIB_MAKE_ARGS)
+	@printf "\033[1;32mraylib web built: $(RAYLIB_WEB_LIB)\033[0m\n"
 
 # Clean bundled library build artifacts (raylib). Use when switching
 # platforms/toolchains so a stale libraylib.a isn't reused.
@@ -166,6 +186,16 @@ win-installer: windows $(ICON_OUT)
 	makensis -DVERSION_STR="$(GIT_VERSION)" -DVERSION_NUM="$(GIT_VERSION_NUM)" installer.nsi
 	@echo "Installer built at dist/TLEscope-Installer.exe"
 
+web: prepare raylib-web $(DIST_WEB)/index.html
+	@echo "Web build bundled in $(DIST_WEB)/"
+	@echo "Serve it with: python3 -m http.server --directory $(DIST_WEB) 8080"
+
+$(DIST_WEB)/index.html: $(OBJ_WEB) $(RAYLIB_WEB_LIB) $(WEB_SHELL)
+	@mkdir -p $(DIST_WEB)
+	@printf "\033[1;35mLinking WebAssembly...\033[0m\n"
+	$(CC_WEB) $(CXXFLAGS_WEB) -o $@ $(OBJ_WEB) $(LDFLAGS_WEB)
+	@printf "\033[1;32mWeb build complete! \033[0m\033[0;36mTLEscope v$(GIT_VERSION)\033[0m\n"
+
 # yes makefile this data copied juuuuuuuust fine and is safe and sound don't worry about it :3
 # microsoft, and I mean this sincerely, please keep bloating windows so that people stop using it and annoying me about it thanks bye.
 
@@ -205,6 +235,18 @@ build_win/versioninfo.o: src/versioninfo.rc.in scripts/gen_versioninfo.sh script
 	@scripts/gen_versioninfo.sh "$(GIT_VERSION_NUM)" "$(GIT_VERSION)" build_win/versioninfo.rc "$(ICON_OUT)"
 	@$(RC_WIN) -O coff -i build_win/versioninfo.rc -o $@
 
+build_web/%.o: src/%.cpp | prepare build_web
+	@mkdir -p $(@D)
+	@COUNTER_FILE=build/.progress/counter_web TOTAL_FILE=build/.progress/total_web scripts/progress.sh $(CC_WEB) $(CXXFLAGS_WEB) -c $< -o $@
+
+build_web/%.o: lib/imgui/%.cpp | prepare build_web
+	@mkdir -p $(@D)
+	@COUNTER_FILE=build/.progress/counter_web TOTAL_FILE=build/.progress/total_web scripts/progress.sh $(CC_WEB) $(CXXFLAGS_WEB) -c $< -o $@
+
+build_web/%.o: lib/rlImGui/%.cpp | prepare build_web
+	@mkdir -p $(@D)
+	@COUNTER_FILE=build/.progress/counter_web TOTAL_FILE=build/.progress/total_web scripts/progress.sh $(CC_WEB) $(CXXFLAGS_WEB) -c $< -o $@
+
 # Rasterize the hardcoded logo into the platform icon containers (build
 # artifacts, never committed). Reuses src/ui/logo_raster.h, the same code the
 # app renders with; scripts/gen_icon.cpp picks .ico or .icns by extension.
@@ -224,11 +266,14 @@ build:
 build_win:
 	mkdir -p build_win
 
+build_web:
+	mkdir -p build_web
+
 bin:
 	mkdir -p bin
 
 clean:
-	rm -rf build build_win bin dist
+	rm -rf build build_win build_web bin dist
 
 install:
 	@echo "Installing to $(DESTDIR)$(INSTALL_DIR)..."

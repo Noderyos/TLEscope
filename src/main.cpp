@@ -9,7 +9,12 @@
 
 // edited with nano
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <GLES3/gl3.h>
+#else
 #include <external/glad.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -807,6 +812,12 @@ static void ClampWindowRectToMonitor(int &x, int &y, int &w, int &h)
     if (w > mw) w = mw;
     if (h > mh) h = mh;
 
+    /* window setup and msaa */
+#ifdef __EMSCRIPTEN__
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
+#else
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI);
+#endif
     int minX = (int)pos.x;
     int minY = (int)pos.y;
     int maxX = (int)pos.x + mw - w;
@@ -1208,7 +1219,9 @@ int main(int argc, char **argv)
 
     /* install the Windows touch observer (no-op elsewhere) and restore fullscreen */
     TouchGestureInit();
+#ifndef __EMSCRIPTEN__
     if (cfg.fullscreen) ToggleFullscreen();
+#endif
 
     // restore the persisted window placement before maximizing so Restore Down returns on-screen
     if (!cfg.fullscreen)
@@ -1496,6 +1509,9 @@ int main(int argc, char **argv)
     bool left_drag_active = false;
 
     /* apply vsync / fps limit at startup so the window state matches the config */
+#ifdef __EMSCRIPTEN__
+    SetTargetFPS(0);
+#else
     if (cfg.hint_vsync)
     {
         SetWindowState(FLAG_VSYNC_HINT);
@@ -1506,6 +1522,7 @@ int main(int argc, char **argv)
         ClearWindowState(FLAG_VSYNC_HINT);
         SetTargetFPS(cfg.target_fps);
     }
+#endif
     
     /* main loop */
     while (!WindowShouldClose() && !exit_app)
@@ -1777,9 +1794,19 @@ int main(int argc, char **argv)
                 LOG_DEBUG("UI scale: %.2f", cfg.ui_scale);
             }
             if (IsKeyPressed(KEY_F11)) {
+#ifdef __EMSCRIPTEN__
+                EM_ASM({
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen().catch(function(){});
+                    } else {
+                        document.exitFullscreen().catch(function(){});
+                    }
+                });
+#else
                 ToggleFullscreen();
                 cfg.fullscreen = IsWindowFullscreen();
                 SaveAppConfig("settings.json", &cfg);
+#endif
                 LOG_INFO("Fullscreen toggled");
             }
             /* sidebar show/hide shortcuts */
@@ -2032,6 +2059,7 @@ int main(int argc, char **argv)
         const bool left_dragging = left_drag_active && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
 
         /* vsync config check */
+#ifndef __EMSCRIPTEN__
         if (cfg.hint_vsync != IsWindowState(FLAG_VSYNC_HINT))
         {
             if (cfg.hint_vsync)
@@ -2047,6 +2075,7 @@ int main(int argc, char **argv)
                 LOG_INFO("VSync disabled, target FPS: %d", cfg.target_fps);
             }
         }
+#endif
         
         /* 2D picking/camera */
         if (is_2d_view)

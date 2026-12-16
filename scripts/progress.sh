@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # scripts/progress.sh - fancy colorful progress bar for TLEscope builds :3
 #
 # Wraps compiler commands to show a live progress bar during compilation.

@@ -214,6 +214,26 @@ static int parse_payload(const AsyncFetchJob *job, const char *data, size_t size
     return count;
 }
 
+static void process_one_job(const AsyncFetchJob &job)
+{
+    // fetch + parse into a heap-allocated buffer (never the global satellites[])
+    AsyncFetchResult res;
+    memset(&res, 0, sizeof(res));
+    res.job = job;
+    res.parsed = (Satellite*)malloc(MAX_SATELLITES_HARD_CAP * sizeof(Satellite));
+    if (res.parsed)
+    {
+        res.parsed_count = parse_payload(&job, NULL, 0, res.parsed, MAX_SATELLITES_HARD_CAP);
+        res.success = (res.parsed_count > 0);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(s_queue_mutex);
+        s_results.push_back(res);
+        s_in_flight.fetch_sub(1);
+    }
+}
+
 static void worker_main(void)
 {
     while (true)
@@ -255,12 +275,18 @@ void AsyncFetchInit(void)
     if (s_running.load()) return;
     s_shutdown = false;
     s_running = true;
+#ifndef __EMSCRIPTEN__
     s_worker = std::thread(worker_main);
+#endif
 }
 
 void AsyncFetchShutdown(void)
 {
     if (!s_running.load()) return;
+#ifdef __EMSCRIPTEN__
+    s_shutdown = true;
+    s_job_queue.clear();
+#else
     {
         std::lock_guard<std::mutex> lock(s_queue_mutex);
         s_shutdown = true;
@@ -268,6 +294,7 @@ void AsyncFetchShutdown(void)
     s_queue_cv.notify_all();
     if (s_worker.joinable())
         s_worker.join();
+#endif
     s_running = false;
 }
 
@@ -333,6 +360,14 @@ void AsyncFetchFreeResult(AsyncFetchResult *res)
 
 void AsyncFetchApplyResults(void)
 {
+#ifdef __EMSCRIPTEN__
+    while (!s_job_queue.empty())
+    {
+        AsyncFetchJob job = s_job_queue.front();
+        s_job_queue.pop_front();
+        process_one_job(job);
+    }
+#endif
     bool any_applied = false;
 
     // drain the queue and copy parsed satellites into the global array

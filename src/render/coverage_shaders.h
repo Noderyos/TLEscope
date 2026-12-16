@@ -1,5 +1,11 @@
 #pragma once
 
+#ifdef __EMSCRIPTEN__
+#define TLESCOPE_COV_GLSL_HEADER "#version 300 es\nprecision highp float;\n"
+#else
+#define TLESCOPE_COV_GLSL_HEADER "#version 330\n"
+#endif
+
 namespace CoverageShaders {
 
 /* vertex shader for 3D coverage; rebuilds the per-satellite basis so one cached cap mesh is reused */

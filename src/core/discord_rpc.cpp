@@ -2,6 +2,21 @@
 
 #include "discord_rpc.h"
 
+#ifdef __EMSCRIPTEN__
+
+void DiscordRpcInit(bool enabled) { (void)enabled; }
+void DiscordRpcShutdown(void) {}
+void DiscordRpcUpdate(const Satellite *selected, int sat_count, double epoch)
+{
+    (void)selected;
+    (void)sat_count;
+    (void)epoch;
+}
+void DiscordRpcSetEnabled(bool enabled) { (void)enabled; }
+bool DiscordRpcIsConnected(void) { return false; }
+
+#else
+
 #include <raymath.h>
 #include <nlohmann/json.hpp>
 
@@ -491,3 +506,5 @@ void DiscordRpcUpdate(const Satellite *selected, int sat_count, double epoch)
         g_force_send = false;
     }
 }
+
+#endif // !__EMSCRIPTEN__

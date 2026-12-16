@@ -29,9 +29,15 @@ inline constexpr int PHASE0   = ORBIT_ATTR_LOC_PHASE0;
 #define ORBIT_SHADER_STR_(x) #x
 #define ORBIT_SHADER_STR(x) ORBIT_SHADER_STR_(x)
 
+#ifdef __EMSCRIPTEN__
+#define TLESCOPE_ORBIT_GLSL_HEADER "#version 300 es\nprecision highp float;\n"
+#else
+#define TLESCOPE_ORBIT_GLSL_HEADER "#version 330\n"
+#endif
+
 namespace OrbitShaders {
 
-inline constexpr const char *vsOrbit = R"GLSL(#version 330
+inline constexpr const char *vsOrbit = TLESCOPE_ORBIT_GLSL_HEADER R"GLSL(
 #define ORBIT_ATTR_RING    )GLSL" ORBIT_SHADER_STR(ORBIT_ATTR_LOC_RING) R"GLSL(
 #define ORBIT_ATTR_TAN     )GLSL" ORBIT_SHADER_STR(ORBIT_ATTR_LOC_TAN) R"GLSL(
 #define ORBIT_ATTR_SIDE    )GLSL" ORBIT_SHADER_STR(ORBIT_ATTR_LOC_SIDE) R"GLSL(
@@ -93,7 +99,7 @@ void main() {
 }
 )GLSL";
 
-inline constexpr const char *fsOrbit = R"GLSL(#version 330
+inline constexpr const char *fsOrbit = TLESCOPE_ORBIT_GLSL_HEADER R"GLSL(
 #define ORBIT_DIR_MIN          )GLSL" ORBIT_SHADER_STR(ORBIT_DIR_MIN) R"GLSL(
 #define ORBIT_DIR_MIN_SELECTED )GLSL" ORBIT_SHADER_STR(ORBIT_DIR_MIN_SELECTED) R"GLSL(
 #define ORBIT_DIR_TRAIL_LEN    )GLSL" ORBIT_SHADER_STR(ORBIT_DIR_TRAIL_LEN) R"GLSL(

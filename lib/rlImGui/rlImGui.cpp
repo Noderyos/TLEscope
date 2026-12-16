@@ -121,7 +121,7 @@ static void ImGuiNewFrame(float deltaTime)
 
     Vector2 resolutionScale = GetDisplayScale();
 
-#ifndef PLATFORM_DRM
+#if !defined(PLATFORM_DRM) && !defined(__EMSCRIPTEN__)
     if (IsWindowFullscreen())
     {
         int monitor = GetCurrentMonitor();

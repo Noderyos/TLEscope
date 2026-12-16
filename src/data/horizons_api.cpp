@@ -546,9 +546,13 @@ bool do_request(const std::string &url, std::string *body, long *http_code,
         if (res.http_code <= 0)
         {
             // No status line arrived; name the libcurl cause (DNS/CA/connect/timeout).
+#ifdef __EMSCRIPTEN__
+            const char *why = "network unavailable";
+#else
             const char *why = (res.curl_code > 0)
                                   ? curl_easy_strerror((CURLcode)res.curl_code)
                                   : "no response";
+#endif
             snprintf(msg, sizeof(msg), "Horizons: network error (%s) [curl %d]",
                      why, res.curl_code);
             LOG_ERROR("Horizons: transport failed before any HTTP response: "
@@ -739,7 +743,11 @@ bool HorizonsFetchStart(const HorizonsMissionEntry *e)
     g_state.store(HZ_RUNNING);
 
     HorizonsMissionEntry entry = g_pending;
+#ifdef __EMSCRIPTEN__
+    fetch_worker(entry);
+#else
     std::thread([entry]() { fetch_worker(entry); }).detach();
+#endif
     return true;
 }
 

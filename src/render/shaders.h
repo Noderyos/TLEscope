@@ -1,10 +1,16 @@
 /* #version must be the first token, so each raw string literal starts on the same line as its opening delimiter */
 #pragma once
 
+#ifdef __EMSCRIPTEN__
+#define TLESCOPE_GLSL_HEADER "#version 300 es\nprecision highp float;\n"
+#else
+#define TLESCOPE_GLSL_HEADER "#version 330\n"
+#endif
+
 namespace Shaders {
 
 /* day/night shader for the 3D earth; eclipse shadow casts a ray toward the sun and measures distance to the Moon */
-inline constexpr const char *fs3D = R"GLSL(#version 330
+inline constexpr const char *fs3D = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -80,7 +86,7 @@ void main() {
 )GLSL";
 
 /* day/night shader for the 2D earth (no scattering) */
-inline constexpr const char *fs2D = R"GLSL(#version 330
+inline constexpr const char *fs2D = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -116,7 +122,7 @@ void main() {
 )GLSL";
 
 /* cloud shader: transparency based on sun position */
-inline constexpr const char *fsCloud3D = R"GLSL(#version 330
+inline constexpr const char *fsCloud3D = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -155,7 +161,7 @@ void main() {
 )GLSL";
 
 /* moon self-shadowing and earth eclipse projection */
-inline constexpr const char *fsMoon3D = R"GLSL(#version 330
+inline constexpr const char *fsMoon3D = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -194,7 +200,7 @@ void main() {
 )GLSL";
 
 /* shaded solid-body shader for the textureless Earth (Earth Texture off) */
-inline constexpr const char *fsEarthSolid3D = R"GLSL(#version 330
+inline constexpr const char *fsEarthSolid3D = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -214,7 +220,7 @@ void main() {
 )GLSL";
 
 /* atmospheric scattering glow shader */
-inline constexpr const char *fsAtmosphere3D = R"GLSL(#version 330
+inline constexpr const char *fsAtmosphere3D = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -265,7 +271,7 @@ void main() {
 )GLSL";
 
 // night mode: collapse the composited frame to red, using the strongest channel as luminance
-inline constexpr const char *fsNight = R"GLSL(#version 330
+inline constexpr const char *fsNight = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -284,7 +290,7 @@ void main() {
 )GLSL";
 
 // WIP: anamorphic sun streak
-inline constexpr const char *fsAnamorphic = R"GLSL(#version 330
+inline constexpr const char *fsAnamorphic = TLESCOPE_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;

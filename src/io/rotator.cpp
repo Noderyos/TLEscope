@@ -15,6 +15,95 @@ typedef struct tagMSG *LPMSG;
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __EMSCRIPTEN__
+
+static void NotifyRotatorUnavailable(void)
+{
+    LOG_WARN("Rotator control is not available in the web build");
+    NotifyPush(NOTIFY_WARNING, ICON_FA_TRIANGLE_EXCLAMATION,
+               "Rotator control is not available in the web build");
+}
+
+int RotatorProtocolCount(void) { return 0; }
+const char *RotatorProtocolKey(int idx) { (void)idx; return NULL; }
+const char *RotatorProtocolLabel(int idx) { (void)idx; return NULL; }
+const char *RotatorGetProtocol(void) { return ""; }
+
+void RotatorShutdown(void) {}
+void RotatorSaveSettings(AppConfig *cfg) { (void)cfg; }
+void RotatorLoadSettings(const AppConfig *cfg) { (void)cfg; }
+
+int RotatorGetHostBufferSize(void) { return 0; }
+int RotatorGetPortBufferSize(void) { return 0; }
+int RotatorGetGetFmtBufferSize(void) { return 0; }
+int RotatorGetSetFmtBufferSize(void) { return 0; }
+int RotatorGetCustomCmdBufferSize(void) { return 0; }
+int RotatorGetParkAzBufferSize(void) { return 0; }
+int RotatorGetParkElBufferSize(void) { return 0; }
+int RotatorGetLeadTimeBufferSize(void) { return 0; }
+int RotatorGetLosHoldBufferSize(void) { return 0; }
+
+bool RotatorGetAutoSteer(void) { return false; }
+void RotatorSetAutoSteer(bool enabled) { if (enabled) NotifyRotatorUnavailable(); }
+int RotatorGetLeadTimeSec(void) { return 0; }
+int RotatorGetLosHoldSec(void) { return 0; }
+bool RotatorGetParkBetweenPasses(void) { return false; }
+bool RotatorGetQueueTracking(void) { return false; }
+
+void RotatorConnect(void) { NotifyRotatorUnavailable(); }
+void RotatorDisconnect(void) {}
+void RotatorPollNow(void) {}
+void RotatorSendCustomNow(void) { NotifyRotatorUnavailable(); }
+void RotatorParkNow(void) { NotifyRotatorUnavailable(); }
+
+void RotatorQueueClear(void) {}
+bool RotatorQueueIsQueued(uint32_t norad, double aos) { (void)norad; (void)aos; return false; }
+bool RotatorQueueToggle(uint32_t norad, double aos, double los, float max_el)
+{
+    (void)norad;
+    (void)aos;
+    (void)los;
+    (void)max_el;
+    NotifyRotatorUnavailable();
+    return false;
+}
+int RotatorQueueCount(void) { return 0; }
+const RotatorQueueItem *RotatorQueueItems(void) { return NULL; }
+int RotatorQueueActiveIndex(void) { return -1; }
+
+void RotatorSerializeQueue(nlohmann::json &out) { out = nlohmann::json::array(); }
+void RotatorDecodeQueue(const nlohmann::json &in) { (void)in; }
+int RotatorQueueResolve(const struct SatPass *passes_in, int pass_count, double now)
+{
+    (void)passes_in;
+    (void)pass_count;
+    (void)now;
+    return 0;
+}
+void RotatorQueueStart(void) { NotifyRotatorUnavailable(); }
+void RotatorQueueStop(void) {}
+int RotatorQueueAdvance(int current_idx, double now) { (void)current_idx; (void)now; return -1; }
+
+void RotatorTick(const struct SatPass *passes_in, int pass_count, double now)
+{
+    (void)passes_in;
+    (void)pass_count;
+    (void)now;
+}
+
+bool RotatorIsConnected(void) { return false; }
+float RotatorGetAz(void) { return 0.0f; }
+float RotatorGetEl(void) { return 0.0f; }
+bool RotatorHasPosition(void) { return false; }
+const char *RotatorGetStatusText(void) { return "Not available in web build"; }
+bool RotatorCommLost(void) { return false; }
+bool RotatorQueueIsRunning(void) { return false; }
+double RotatorGetLosHoldRemaining(double now_epoch) { (void)now_epoch; return 0.0; }
+bool RotatorGetCommandedTarget(float *az_out, float *el_out) { (void)az_out; (void)el_out; return false; }
+void RotatorGotoAzEl(float az, float el) { (void)az; (void)el; NotifyRotatorUnavailable(); }
+
+#else // !__EMSCRIPTEN__
+
 #if defined(_WIN32) || defined(_WIN64)
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -1467,3 +1556,5 @@ void RotatorGotoAzEl(float az, float el)
     RotResetAzBaseline();
     RotatorCommandSlew(az, el, false, true);
 }
+
+#endif // !__EMSCRIPTEN__

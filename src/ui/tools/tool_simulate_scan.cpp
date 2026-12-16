@@ -973,13 +973,19 @@ void SimScanInit(void)
         return;
     s_sim_shutdown = false;
     s_sim_running = true;
+#ifndef __EMSCRIPTEN__
     s_sim_thread = std::thread(simscan_worker_main);
+#endif
 }
 
 void SimScanShutdown(void)
 {
     if (!s_sim_running.load())
         return;
+#ifdef __EMSCRIPTEN__
+    s_sim_shutdown = true;
+    s_sim_has_pending = false;
+#else
     {
         std::lock_guard<std::mutex> lk(s_sim_mtx);
         s_sim_shutdown = true;
@@ -987,6 +993,7 @@ void SimScanShutdown(void)
     s_sim_cv.notify_all();
     if (s_sim_thread.joinable())
         s_sim_thread.join();
+#endif
     s_sim_running = false;
 }
 
@@ -1022,6 +1029,26 @@ bool SimScanPoll(SimScanResult *out)
 {
     if (!out)
         return false;
+#ifdef __EMSCRIPTEN__
+    if (s_sim_has_pending)
+    {
+        SimScanJob job = s_sim_pending;
+        s_sim_has_pending = false;
+        if (job.gen == s_sim_gen.load())
+        {
+            SimScanResult res;
+            res.gen = job.gen;
+            res.kind = job.kind;
+            bool ok = (job.kind == 0) ? ComputeStripJob(&job, &res) : ComputeShotJob(&job, &res);
+            if (ok && job.gen == s_sim_gen.load())
+            {
+                s_sim_done = std::move(res);
+                s_sim_has_done = true;
+                s_sim_state.store(SIMSCAN_DONE);
+            }
+        }
+    }
+#endif
     std::lock_guard<std::mutex> lk(s_sim_mtx);
     if (!s_sim_has_done)
         return false;

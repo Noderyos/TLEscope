@@ -1,7 +1,9 @@
 #ifndef CURL_DIAGNOSTICS_H
 #define CURL_DIAGNOSTICS_H
 
+#ifndef __EMSCRIPTEN__
 #include <curl/curl.h>
+#endif
 #include "util/log.h"
 
 #ifdef __cplusplus
@@ -24,6 +26,7 @@ inline long TLEscopeGetCurlTimeoutSeconds(void)
 }
 #endif
 
+#ifndef __EMSCRIPTEN__
 static inline CURLcode TLEscopeCurlPerform(CURL *curl)
 {
     char error[CURL_ERROR_SIZE] = {0};
@@ -59,5 +62,6 @@ static inline CURLcode TLEscopeCurlPerform(CURL *curl)
 }
 
 #define curl_easy_perform(handle) TLEscopeCurlPerform(handle)
+#endif
 
 #endif /* CURL_DIAGNOSTICS_H */

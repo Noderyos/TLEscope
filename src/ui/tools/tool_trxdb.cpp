@@ -363,7 +363,11 @@ void DrawPanelTrxdb(UIContext *ctx, AppConfig *cfg)
 
             LOG_INFO("TRXDB: fetching NORAD %s", norad);
             int gen = s_target_gen;
+#ifdef __EMSCRIPTEN__
+            trxdb_worker_fetch(gen, std::string(norad));
+#else
             std::thread(trxdb_worker_fetch, gen, std::string(norad)).detach();
+#endif
         }
     }
 
@@ -464,7 +468,11 @@ void DrawPanelTrxdb(UIContext *ctx, AppConfig *cfg)
             s_transponder_count = 0;
             LOG_INFO("TRXDB: fetching NORAD %s", norad);
             int gen = s_target_gen;
+#ifdef __EMSCRIPTEN__
+            trxdb_worker_fetch(gen, std::string(norad));
+#else
             std::thread(trxdb_worker_fetch, gen, std::string(norad)).detach();
+#endif
         }
     }
     ImGui::Separator();

@@ -440,6 +440,16 @@ void DrawPanelDataSources(UIContext *ctx, AppConfig *cfg)
                 s_fetch_done = false;
                 s_pending_http_code = 0;
 
+#ifdef __EMSCRIPTEN__
+                {
+                    long http_code = 0;
+                    int count = FetchRetlectorGroups(
+                        s_pending, MAX_RETLECTOR_GROUPS, &http_code);
+                    s_pending_http_code = http_code;
+                    s_pending_count = count;
+                    s_fetch_done = true;
+                }
+#else
                 std::thread([]() {
                     long http_code = 0;
                     int count = FetchRetlectorGroups(
@@ -448,6 +458,7 @@ void DrawPanelDataSources(UIContext *ctx, AppConfig *cfg)
                     s_pending_count = count;
                     s_fetch_done = true;
                 }).detach();
+#endif
             }
 
             if (s_fetch_done.load())

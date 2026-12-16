@@ -2,6 +2,7 @@
 # Directories With Compiled Files
 bin/
 build/
+build_web/
 dist/
 plans/
 .vscode

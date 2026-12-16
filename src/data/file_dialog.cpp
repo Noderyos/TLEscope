@@ -1,4 +1,30 @@
 #include "file_dialog.h"
+#include "util/log.h"
+
+#ifdef __EMSCRIPTEN__
+
+FileDialog::~FileDialog()
+{
+    open_ = false;
+}
+
+void FileDialog::open(const std::string& title,
+                      const std::string& initialPath,
+                      const std::vector<std::string>& filter)
+{
+    (void)title;
+    (void)initialPath;
+    (void)filter;
+    LOG_WARN("FileDialog: native file dialog is not supported in web builds");
+}
+
+bool FileDialog::draw()
+{
+    return false;
+}
+
+#else
+
 #include "portable-file-dialogs.h"
 #include "util/log.h"
 
@@ -108,3 +134,5 @@ bool FileDialog::draw()
 
     return true;
 }
+
+#endif // !__EMSCRIPTEN__
