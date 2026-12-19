@@ -25,6 +25,9 @@
 #include <unistd.h>
 #endif
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <raylib.h>
 
 static void copy_str(char *dst, size_t dst_size, const std::string &src)
@@ -169,6 +172,11 @@ bool AppConfigEnsureDirectory(void)
 // rotating buffer pool so back-to-back calls do not clobber each other
 const char *AppConfigPath(const char *name)
 {
+#ifdef __EMSCRIPTEN__
+    static char path[512];
+    snprintf(path, sizeof(path), "/config/%s", name);
+    return path;
+#else
     static char bufs[4][1024];
     static int idx = 0;
     if (name == NULL)
@@ -185,6 +193,7 @@ const char *AppConfigPath(const char *name)
     if (written < 0 || (size_t)written >= sizeof(bufs[0]))
         LOG_ERROR("Config path too long: %s%s", g_state_dir.c_str(), name);
     return out;
+#endif
 }
 
 /* legacy global reference body, captured on load for one-time mission migration */
@@ -1214,4 +1223,12 @@ void SaveAppConfig(const char *filename, AppConfig *config)
     fwrite(out.c_str(), 1, out.size(), file);
     fwrite("\n", 1, 1, file);
     fclose(file);
+
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        FS.syncfs(false, function (err) {
+            if (err) console.error("IDBFS save failed:", err);
+        });
+    });
+#endif
 }

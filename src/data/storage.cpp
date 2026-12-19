@@ -15,6 +15,10 @@
 #include <string>
 #include <vector>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #include <nlohmann/json.hpp>
 
 // -- Format string conversion -----------------------------------------------
@@ -310,6 +314,15 @@ bool SaveOrbitalData(const char *filename, Satellite *sats, int count)
     fwrite(out.c_str(), 1, out.size(), f);
     fwrite("\n", 1, 1, f);
     fclose(f);
+
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        FS.syncfs(false, function (err) {
+            if (err) console.error("IDBFS save failed:", err);
+        });
+    });
+#endif
+
     return true;
 }
 
@@ -450,6 +463,14 @@ bool SaveSourceState(const char *filename, DataSourceState *sources, int count)
     fwrite(out.c_str(), 1, out.size(), f);
     fwrite("\n", 1, 1, f);
     fclose(f);
+
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        FS.syncfs(false, function (err) {
+            if (err) console.error("IDBFS save failed:", err);
+        });
+    });
+#endif
     return true;
 }
 
@@ -587,6 +608,14 @@ bool SaveFavorites(const char *filename)
     fwrite(out.c_str(), 1, out.size(), f);
     fwrite("\n", 1, 1, f);
     fclose(f);
+
+#ifdef __EMSCRIPTEN__
+    EM_ASM({
+        FS.syncfs(false, function (err) {
+            if (err) console.error("IDBFS save failed:", err);
+        });
+    });
+#endif
     return true;
 }
 

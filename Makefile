@@ -76,7 +76,7 @@ DIST_WEB   = dist/TLEscope-Web
 CC_WEB      = em++
 WEB_SHELL   = web_shell.html
 WEB_PRELOAD = --preload-file themes $(if $(wildcard settings.json),--preload-file settings.json,) $(if $(wildcard data.json),--preload-file data.json,)
-LDFLAGS_WEB = $(RAYLIB_WEB_LIB) -sUSE_GLFW=3 -sUSE_WEBGL2=1 -sFULL_ES3=1 -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=4194304 -sEXPORTED_RUNTIME_METHODS=ccall,cwrap --shell-file $(WEB_SHELL) $(WEB_PRELOAD)
+LDFLAGS_WEB = $(RAYLIB_WEB_LIB) -lidbfs.js --pre-js pre.js -sUSE_GLFW=3 -sUSE_WEBGL2=1 -sFULL_ES3=1 -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=4194304 -sEXPORTED_RUNTIME_METHODS=ccall,cwrap --shell-file $(WEB_SHELL) $(WEB_PRELOAD)
 
 INSTALL_DIR ?= /opt/TLEscope
 LINK_DIR    ?= /usr/local/bin
