@@ -9,7 +9,7 @@
 namespace CoverageShaders {
 
 /* vertex shader for 3D coverage; rebuilds the per-satellite basis so one cached cap mesh is reused */
-inline constexpr const char *vsCoverage3D = R"GLSL(#version 330
+inline constexpr const char *vsCoverage3D = TLESCOPE_COV_GLSL_HEADER R"GLSL(
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec3 vertexNormal;
@@ -39,7 +39,7 @@ void main() {
 )GLSL";
 
 /* fragment shader for 3D coverage; slope-scaled depth bias keeps the cap in front of the Earth at any zoom */
-inline constexpr const char *fsCoverage3D = R"GLSL(#version 330
+inline constexpr const char *fsCoverage3D = TLESCOPE_COV_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec3 fragWorldPos;
 in vec3 fragNormal;
@@ -76,7 +76,7 @@ void main() {
 )GLSL";
 
 /* fragment shader for 2D coverage; draws fill and border from the radial texcoord, no per-segment CPU lines */
-inline constexpr const char *fsCoverage2D = R"GLSL(#version 330
+inline constexpr const char *fsCoverage2D = TLESCOPE_COV_GLSL_HEADER R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 
